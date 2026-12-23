@@ -86,6 +86,8 @@ test("AI Connect sends a fresh preview, handles credit failure and isolates draf
     await until(() =>
       document.querySelector("textarea")?.value.includes("$300 disputed"),
     );
+    assert.ok(find("Copy draft").disabled);
+    assert.match(document.body.textContent, /Check the draft before copying/);
     await click("Discard");
     await click("Generate draft");
     await until(() => requests.length === 3);

@@ -1,0 +1,246 @@
+.sections {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin: -5px 0 20px;
+  gap: 25px;
+}
+.sections button {
+  height: 46px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 0.915rem;
+  font-weight: 560;
+  color: var(--sub);
+  border-bottom: 3px solid transparent;
+}
+.sections button[aria-current],
+.sections button:hover {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.sections small {
+  margin: 0;
+  padding: 1px 5px;
+  background: #dfece9;
+  color: var(--teal);
+  border-radius: 5px;
+}
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.07fr) minmax(328px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.flow .surface,
+.history {
+  padding: 26px;
+}
+.flow h2,
+.history h2,
+.ticket,
+.commands,
+.checkline,
+.actor {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.step p,
+.history p,
+.policy p,
+.latest,
+.ticket {
+  line-height: 1.55;
+  color: #48616a;
+  margin: 16px 0;
+}
+.idle {
+  background: #e6eff4;
+  color: #305a6a;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  background: #f3f7f8;
+  margin: 20px 0;
+  border-radius: 10px;
+  padding: 20px 16px;
+  gap: 12px;
+}
+.metrics small,
+.rule small,
+.history small {
+  margin: 0 0 6px;
+  line-height: 1.35;
+  font-size: 0.85rem;
+}
+.metrics b {
+  font-size: 1.12rem;
+}
+.rule {
+  padding: 14px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.rule small {
+  margin: 4px 0 0;
+}
+.assigned,
+.latest {
+  background: #e2f5ee;
+  color: #115c50;
+}
+.actor {
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.commands {
+  flex-wrap: wrap;
+}
+.commands .selector select {
+  padding-left: 12px;
+}
+.commands .selector,
+.actor .selector {
+  max-width: 100%;
+}
+.checkline {
+  margin: 12px 0 18px;
+  line-height: 1.5;
+  font-size: 0.95rem;
+  align-items: flex-start;
+}
+.checkline input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--teal);
+  flex-shrink: 0;
+}
+.returns {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.returns > label,
+.actor > label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: block;
+  margin-right: 8px;
+}
+.returns > label {
+  margin-bottom: 10px;
+}
+.ticket,
+.latest {
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+}
+.ticket {
+  background: #eef3fe;
+  color: #34577c;
+}
+.latest {
+  margin: 20px 0 0;
+}
+.denied {
+  background: #fff1dc;
+  color: #7e4800;
+}
+.latest button {
+  font-weight: 630;
+  text-decoration: underline;
+  margin-left: 5px;
+}
+.history ol {
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+}
+.history li {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  gap: 14px;
+  align-items: start;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.history li p {
+  margin: 3px 0;
+}
+.history li small {
+  margin: 5px 0 0;
+}
+.nothing {
+  text-align: center;
+  background: #f4f8fa;
+  padding: 28px;
+  border-radius: 10px;
+}
+@media (max-width: 850px) {
+  .flow {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .sections {
+    gap: 0;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .sections button {
+    font-size: 0.81rem;
+    gap: 3px;
+  }
+  .sections svg {
+    display: none;
+  }
+  .flow .surface,
+  .history {
+    padding: 17px;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    padding: 14px;
+  }
+  .metrics div:last-child {
+    grid-column: span 2;
+  }
+  .history li {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .flow h2,
+  .history h2 {
+    gap: 5px;
+  }
+  .history .btn {
+    font-size: 0.79rem;
+    padding-inline: 10px;
+  }
+  .ticket {
+    font-size: 0.79rem;
+  }
+  .flow .selector svg:first-child:not(:last-child) {
+    display: none;
+  }
+  .actor select {
+    padding-left: 12px;
+  }
+  .commands > .selector {
+    width: 100%;
+  }
+}
+.draftWarning {
+  padding: 12px;
+  margin: 0 0 15px;
+  background: #fff2dc;
+  color: #793f00;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 0.9rem;
+}

@@ -64,3 +64,21 @@ test("credit recovery depends on connection", () => {
   assert.equal(recovery("account_no_credit", undefined), "wallet");
   assert.equal(recovery("provider_down", "openrouter"), "retry");
 });
+import { draftChecks } from "../src/finance.js";
+test("flag currency scaling, disputed total and missing dollars", () => {
+  const r = review(sample());
+  for (const t of [
+    "$70 million, $50, $120.",
+    "$300 disputed; $120 open.",
+    "$50 and $70 only.",
+    "USD 70000000, $70, $50, $120",
+  ])
+    assert.ok(draftChecks(t, r, "supplier").length > 0);
+});
+test("the local templates pass for each supported scenario", () => {
+  for (const k of ["original", "corrected", "director", "ceiling"]) {
+    const r = review(sample(k));
+    for (const mode of r.hold ? ["supplier", "operations"] : ["operations"])
+      assert.deepEqual(draftChecks(drafting(r, mode).template, r, mode), []);
+  }
+});

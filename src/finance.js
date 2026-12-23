@@ -9,6 +9,8 @@ const record = (id, fields) => ({ ...meta, id, ...fields });
 export const scenarios = {
   original: "Original invoice",
   corrected: "Corrected invoice",
+  director: "Higher usage",
+  ceiling: "Above limit",
   rates: "Missing rate card",
   duplicate: "Duplicate line",
   mismatch: "Header mismatch",
@@ -30,10 +32,14 @@ export function sample(scenario = "original") {
     rates: record("R1", { input: 200, output: 1000 }),
     credit: record("C1", { invoiceId: invoice.id, amount: -2000 }),
   };
-  if (scenario === "corrected") {
+  if (["corrected", "director", "ceiling"].includes(scenario)) {
     invoice.lines[1].price = 1000;
     invoice.lines.splice(2, 1);
-    invoice.total = 118000;
+    const output =
+      scenario === "director" ? 130 : scenario === "ceiling" ? 210 : 70;
+    data.usage.output = output;
+    invoice.lines[1].qty = output;
+    invoice.total = 48000 + 1000 * output;
   }
   if (scenario === "rates") delete data.rates;
   if (scenario === "duplicate") invoice.lines.push({ ...invoice.lines[1] });
@@ -241,15 +247,13 @@ export function drafting(r, mode) {
           usd(l.billed) +
           " platform fee without a supporting schedule."
         : l.id +
-          " bills " +
-          l.qty +
-          "M " +
+          " shows " +
+          usd(l.billed) +
+          " billed for " +
           l.kind +
-          " tokens at " +
-          usd(l.price) +
-          " per million versus " +
-          usd(l.rate) +
-          " agreed, a " +
+          " tokens against " +
+          usd(l.supported) +
+          " supported by the agreed rate, a " +
           usd(l.gap) +
           " difference.",
     )
@@ -258,15 +262,17 @@ export function drafting(r, mode) {
     check(r.hold, "No supplier query is needed.");
     return {
       prompt:
-        "Draft a polite supplier email. " +
+        "Write two short sentences to the supplier, with no greeting, subject or signature. Include both discrepancies and the total under review. " +
         open +
-        " Request supporting documents for the " +
+        " Ask for a rate amendment and fee schedule for the " +
         usd(r.gap) +
         " in open items or a corrected invoice.",
       template:
         "Hello,\n\nCould you help us verify two charges? " +
         open +
-        " Please send the rate amendment and fee schedule, or issue a corrected invoice if needed.\n\nThank you.",
+        " The total under review is " +
+        usd(r.gap) +
+        ". Please send the rate amendment and fee schedule, or issue a corrected invoice if needed.\n\nThank you.",
     };
   }
   const facts =
@@ -283,14 +289,14 @@ export function drafting(r, mode) {
     " credit reduces the total. " +
     (r.hold
       ? usd(r.gap) + " still needs evidence. " + open
-      : "All lines are supported. Controller review is pending.");
+      : "All charges have supporting evidence. This summary makes no approval decision.");
   return {
     prompt:
-      "Write a short operations update explaining the " +
+      "Explain the difference between usage growth and unsupported charges in a concise operations update. Include all dollar amounts, starting with the " +
       usd(r.over) +
       " budget overrun. " +
       facts,
-    template: facts,
+    template: "The budget variance is " + usd(r.over) + ". " + facts,
   };
 }
 export const recovery = (code, account) =>
@@ -301,3 +307,46 @@ export const recovery = (code, account) =>
       : account
         ? "plan"
         : "wallet";
+
+// Dollar consistency checks supplement, but cannot replace, reading a draft.
+export function draftChecks(text, r, mode) {
+  const { prompt } = drafting(r, mode);
+  const values = (s) =>
+    [...s.matchAll(/(?:\$|\bUSD\s*)\s*(\d[\d,]*(?:\.\d+)?)/gi)].map((m) =>
+      Math.round(Number(m[1].replaceAll(",", "")) * 100),
+    );
+  const allowed = values(prompt),
+    actual = values(text);
+  const required =
+    mode === "supplier"
+      ? [...r.issues.map((l) => l.gap), r.gap]
+      : [r.over, ...(r.hold ? [r.gap] : [])];
+  const missing = required.filter((n) => !actual.includes(n));
+  const extra = [...new Set(actual.filter((n) => !allowed.includes(n)))];
+  const warnings = [];
+  if (
+    /(?:\$|\bUSD\s*)\s*\d[\d,.]*\s*(?:[kmb]|thousand|million|billion)\b/i.test(
+      text,
+    )
+  )
+    warnings.push("Check the units. The invoice uses whole dollars.");
+  if (extra.length)
+    warnings.push(
+      "Amount outside the preview: " + extra.map(usd).join(", ") + ".",
+    );
+  if (missing.length)
+    warnings.push(
+      "Include " + missing.map(usd).join(", ") + " with dollar signs.",
+    );
+  if (
+    [
+      ...text.matchAll(
+        /(?:\$|\bUSD\s*)[\d,.]+\s+(?:is\s+)?(?:disputed|unsupported|unverified|in dispute)/gi,
+      ),
+    ].some((m) => values(m[0])[0] === r.over && r.over !== r.gap)
+  )
+    warnings.push(
+      "The budget variance is different from the amount under review.",
+    );
+  return warnings;
+}

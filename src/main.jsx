@@ -41,10 +41,13 @@ import {
   change,
   csv,
   drafting,
+  draftChecks,
   instructions,
   recovery,
 } from "./finance.js";
 import "./style.css";
+import { Approval, Audit, Tabs, useLog } from "./Workflow.jsx";
+import { caseState } from "./approvals.js";
 
 const source = "https://github.com/Chezhira/ai-spend-review";
 let client;
@@ -82,7 +85,8 @@ function Bridge({ r }) {
     "#204452",
   ];
   const items = [...r.steps, r.total];
-  const y = (v) => 174 - (v / 140000) * 142;
+  const topScale = Math.max(140000, r.total + 12000);
+  const y = (v) => 174 - (v / topScale) * 142;
   let level = 0;
   return (
     <div className="bridge">
@@ -95,21 +99,23 @@ function Bridge({ r }) {
         role="img"
         aria-label={items.map((v, i) => labels[i] + " " + usd(v)).join(", ")}
       >
-        {[0, 50000, 100000].map((v) => (
-          <g key={v}>
-            <line
-              x1="49"
-              x2="596"
-              y1={y(v)}
-              y2={y(v)}
-              stroke="#dfe6e9"
-              strokeDasharray={v ? "4 4" : ""}
-            />
-            <text x="40" y={y(v) + 4} textAnchor="end" className="axis">
-              {v / 100}
-            </text>
-          </g>
-        ))}
+        {(r.total > 200000 ? [0, 100000, 200000] : [0, 50000, 100000]).map(
+          (v) => (
+            <g key={v}>
+              <line
+                x1="49"
+                x2="596"
+                y1={y(v)}
+                y2={y(v)}
+                stroke="#dfe6e9"
+                strokeDasharray={v ? "4 4" : ""}
+              />
+              <text x="40" y={y(v) + 4} textAnchor="end" className="axis">
+                {v / 100}
+              </text>
+            </g>
+          ),
+        )}
         {items.map((v, i) => {
           const x = 61 + i * 92,
             from = i === 5 ? 0 : level,
@@ -272,7 +278,7 @@ function Lines({ r, selected, setSelected }) {
     </section>
   );
 }
-function Brief({ r, choose, draft }) {
+function Brief({ r, choose, draft, decision, openReview }) {
   return (
     <aside className="surface brief">
       <h2>
@@ -301,28 +307,32 @@ function Brief({ r, choose, draft }) {
       ) : (
         <>
           <p>
-            All billed lines match the evidence. The controller can now review
-            the invoice.
+            All billed lines match the evidence.{" "}
+            {decision.blocked || "Approval status: " + decision.status + "."}
           </p>
           <div className="finding">
             <b>Budget variance</b>
             <p>
-              Usage added $200. The service credit reduced the increase to $180.
+              Usage added {usd(r.steps[1] + r.steps[2])}. The service credit
+              reduced the increase to {usd(r.over)}.
             </p>
           </div>
         </>
       )}
       <div className="actions">
+        {!r.hold && (
+          <button className="btn primary" onClick={openReview}>
+            <FileCheck2 size={16} />
+            View approval
+          </button>
+        )}
         {r.hold && (
           <button className="btn primary" onClick={() => draft("supplier")}>
             <Sparkles size={17} />
             Draft supplier query
           </button>
         )}
-        <button
-          className={"btn " + (r.hold ? "textbtn" : "primary")}
-          onClick={() => draft("operations")}
-        >
+        <button className="btn textbtn" onClick={() => draft("operations")}>
           <MessageSquareText size={16} />
           Draft operations update
         </button>
@@ -382,9 +392,10 @@ function Modal({ title, close, children }) {
     </div>
   );
 }
-function Editor({ value, label, clear }) {
+function Editor({ value, label, clear, r, mode }) {
   const [text, setText] = useState(value),
     [copied, copy] = useState("");
+  const warnings = draftChecks(text, r, mode);
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
@@ -407,13 +418,19 @@ function Editor({ value, label, clear }) {
           copy("");
         }}
       />
+      {warnings.length > 0 && (
+        <div className="draftWarning" role="alert">
+          <strong>Check the draft before copying</strong>
+          <div>{warnings.join(" ")}</div>
+        </div>
+      )}
       <div className="buttons">
         <button className="btn" onClick={clear}>
           Discard
         </button>
         <button
           className="btn primary"
-          disabled={!text.trim()}
+          disabled={!text.trim() || warnings.length > 0}
           onClick={copyText}
         >
           {copied === "Copied" ? <Check size={17} /> : <Copy size={17} />}
@@ -475,7 +492,9 @@ function Generate({ prompt, onDraft }) {
         TensorPass AI Connect{" "}
         {chat.connected
           ? "· " + state.providerName
-          : "· Use your own AI account"}
+          : chat.answering
+            ? "· Guest answer available"
+            : "· Use your own AI account"}
       </p>
       {(failed || chat.error) && (
         <div role="alert">
@@ -540,7 +559,7 @@ function Draft({ r, mode }) {
         {usd(r.total)} billed · {usd(r.gap)} open · {usd(r.over)} over budget
       </p>
       {draft ? (
-        <Editor {...draft} clear={() => setDraft(null)} />
+        <Editor {...draft} r={r} mode={mode} clear={() => setDraft(null)} />
       ) : (
         <>
           <h3>Request preview</h3>
@@ -602,8 +621,17 @@ function Guide() {
       </p>
       <h3>Try another scenario</h3>
       <p>
-        Choose the corrected invoice to clear the two exceptions. The other
-        scenarios show how an invalid document blocks review.
+        Choose Corrected invoice and open Approvals. Submit as Maya, then switch
+        to Sam to check the evidence, approve or return. Try Higher usage to see
+        director review, or Above limit to see an automatic block. The last
+        three samples demonstrate invalid inputs.
+      </p>
+      <h3>Follow a decision</h3>
+      <p>
+        Use Audit trail to inspect the route, actor, time and outcome. These
+        examples are independent. Roles and authorisation limits are
+        illustrative. This browser session cannot authenticate separate people
+        or store permanent records.
       </p>
       <a href={source} target="_blank" rel="noreferrer">
         Project source and tests
@@ -615,6 +643,14 @@ function App() {
   const [scenario, select] = useState("original"),
     [modal, show] = useState(null),
     [selected, pick] = useState(null);
+  const [tab, setTab] = useState("review");
+  const flow = useLog();
+  const decision = caseState(flow.log, scenario);
+  const status = decision.status === "Ready" ? "For review" : decision.status;
+  function go(key) {
+    select(key);
+    pick(null);
+  }
   let r, error;
   try {
     r = review(sample(scenario));
@@ -655,16 +691,23 @@ function App() {
             <div className="heading">
               <h1>AI spend review</h1>
               <span
-                className={"status " + (!r ? "bad" : r.hold ? "hold" : "ready")}
+                className={
+                  "status " +
+                  (!r || status === "Returned"
+                    ? "bad"
+                    : decision.blocked || status === "Pending"
+                      ? "hold"
+                      : "ready")
+                }
               >
                 {!r ? (
                   <TriangleAlert />
-                ) : r.hold ? (
+                ) : decision.blocked || status === "Pending" ? (
                   <PauseCircle />
                 ) : (
                   <CircleCheck />
                 )}
-                {!r ? "Blocked" : r.hold ? "On hold" : "For review"}
+                {!r ? "Blocked" : status}
               </span>
             </div>
             <div className="subtitle">
@@ -707,7 +750,11 @@ function App() {
             </button>
           </div>
         </div>
-        {error ? (
+        <Tabs tab={tab} setTab={setTab} count={flow.log.length} />
+        {flow.warning && <p role="alert">{flow.warning}</p>}
+        {tab === "audit" ? (
+          <Audit log={flow.log} setTab={setTab} />
+        ) : error ? (
           <section className="surface block" role="alert">
             <TriangleAlert size={32} />
             <h2>Review blocked</h2>
@@ -720,12 +767,26 @@ function App() {
               Restore original invoice
             </button>
           </section>
+        ) : tab === "approval" ? (
+          <Approval
+            key={scenario}
+            scenario={scenario}
+            go={go}
+            flow={flow}
+            setTab={setTab}
+          />
         ) : (
           <>
             <Summary r={r} />
             <div className="lower" key={scenario}>
               <Lines r={r} selected={selected} setSelected={pick} />
-              <Brief r={r} choose={focusLine} draft={show} />
+              <Brief
+                r={r}
+                choose={focusLine}
+                draft={show}
+                decision={decision}
+                openReview={() => setTab("approval")}
+              />
             </div>
           </>
         )}
