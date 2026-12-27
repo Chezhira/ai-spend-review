@@ -121,3 +121,10 @@ test("expired approval is declined even before the timer fires", async () => {
   log = await act(log, "corrected", "system", "expire", "", now + ttl);
   assert.equal(log.at(-1).outcome, "Expired");
 });
+
+test("a changed amount cannot reuse a pending approval", async () => {
+  const log = await submit();
+  const changed = [{ ...log[0], total: log[0].total + 1 }];
+  const result = await act(changed, "corrected", "controller", "approve", reasons[0]);
+  assert.equal(result.at(-1).outcome, "Blocked");
+});
