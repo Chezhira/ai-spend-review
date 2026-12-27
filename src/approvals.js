@@ -54,7 +54,11 @@ export function caseState(log, key) {
   return {
     r,
     checker,
-    blocked,
+    blocked:
+      last?.outcome === "Pending" &&
+      (last.total !== r.total || last.checker !== checker)
+        ? "Amount or reviewer changed. Reconcile the ticket before continuing."
+        : blocked,
     status: blocked ? "On hold" : (last?.outcome ?? "Ready"),
     ticket: last?.ticket,
     expiresAt: last?.expiresAt,
